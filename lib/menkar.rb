@@ -49,12 +49,10 @@ module Menkar
   private_constant :Value
 
   def self.newline_kind(text)
-    crlf = text.scan(/\r\n/).length
-    rest = text.gsub(/\r\n/, "")
     kinds = []
-    kinds << :crlf if crlf.positive?
-    kinds << :lf if rest.include?("\n")
-    kinds << :cr if rest.include?("\r")
+    kinds << :crlf if text.include?("\r\n")
+    kinds << :lf if text.match?(/(?<!\r)\n/)
+    kinds << :cr if text.match?(/\r(?!\n)/)
     return :none if kinds.empty?
 
     kinds.one? ? kinds.first : :mixed

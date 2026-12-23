@@ -80,7 +80,7 @@ module Menkar
   private_class_method :detection
 
   def indent(text)
-    prefixes = text.each_line.filter_map { |line| line[/\A[ \t]+(?=\S)/] }
+    prefixes = text.scan(/^[ \t]+(?=\S)/)
     return nil if prefixes.empty?
 
     tabs = prefixes.count { |prefix| prefix.start_with?("\t") }
@@ -97,16 +97,18 @@ module Menkar
 
   def nul_encoding(bytes, truncated:)
     options = []
+    columns = [0, 0, 0, 0]
+    position = -1
+    columns[position % 4] += 1 while (position = bytes.index("\0", position + 1))
     if bytes.bytesize >= 4
-      columns = 4.times.map { |offset| bytes.bytes.each_with_index.count { |byte, index| (index % 4) == offset && byte.zero? } }
       groups = bytes.bytesize / 4
       options << Encoding::UTF_32LE if columns[1..].all? { |count| count.fdiv(groups) > 0.6 }
       options << Encoding::UTF_32BE if columns[0, 3].all? { |count| count.fdiv(groups) > 0.6 }
     end
     if bytes.bytesize >= 2
       pairs = bytes.bytesize / 2
-      even = bytes.bytes.each_with_index.count { |byte, index| index.even? && byte.zero? }.fdiv(pairs)
-      odd = bytes.bytes.each_with_index.count { |byte, index| index.odd? && byte.zero? }.fdiv(pairs)
+      even = (columns[0] + columns[2]).fdiv(pairs)
+      odd = (columns[1] + columns[3]).fdiv(pairs)
       options << Encoding::UTF_16LE if odd > 0.3 && even < 0.2
       options << Encoding::UTF_16BE if even > 0.3 && odd < 0.2
     end
@@ -122,8 +124,7 @@ module Menkar
   def binary_sample?(bytes)
     return false if bytes.empty?
 
-    controls = bytes.each_byte.count { |byte| byte < 32 && ![9, 10, 12, 13, 27].include?(byte) }
-    controls.fdiv(bytes.bytesize) > 0.3
+    bytes.count("\x00-\x08\x0B\x0E-\x1A\x1C-\x1F").fdiv(bytes.bytesize) > 0.3
   end
   private_class_method :binary_sample?
 
