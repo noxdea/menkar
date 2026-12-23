@@ -12,8 +12,8 @@ module Menkar
       [Encoding::Windows_1252, :western]
     ].freeze
 
-    # Non-ASCII characters examined by the scores of the East Asian languages.
-    EVIDENCE = 4096
+    # The language scores look at the text up to this many non-ASCII characters.
+    EVIDENCE = /\A(?:[\x00-\x7F]*+[^\x00-\x7F]){1,4096}/
 
     # The most frequent characters of each language.
     COMMON = {
@@ -125,15 +125,16 @@ module Menkar
     private_class_method :confidence
 
     def language_score(text, encoding, language)
+      text = text[EVIDENCE]
+      return 0.0 unless text
+
       evidence = text.delete("\x00-\x7F")
-      return 0.0 if evidence.empty?
 
       ratio = ->(source, pattern) { source.scan(pattern).sum(&:length).fdiv(evidence.length) }
       if language == :western
         return 0.2 + ratio.call(text, WESTERN) * 1.6 + ratio.call(evidence, LATIN) * 0.4
       end
 
-      evidence = evidence[0, EVIDENCE]
       score = 0.2 + ratio.call(evidence, CJK_PUNCTUATION) * 0.9 + evidence.count(COMMON.fetch(language)).fdiv(evidence.length)
       score += ratio.call(evidence, EVERYDAY.fetch(encoding == Encoding::ISO_2022_JP ? Encoding::EUC_JP : encoding)) * (language == :korean ? 1.3 : 1.2)
       score += ratio.call(evidence, KANA) * 2.5 + ratio.call(evidence, HALFWIDTH_KANA) * 0.6 if language == :japanese
