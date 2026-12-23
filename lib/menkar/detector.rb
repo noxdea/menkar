@@ -46,7 +46,9 @@ module Menkar
 
     utf8 = EncodingScorer.decode(chunk, Encoding::UTF_8, truncated: truncated)
     if utf8
-      if utf8.ascii_only? && EncodingScorer.encodings.include?(hint_encoding)
+      # UTF-16 and UTF-32 cannot decode ASCII bytes, but any encoding can hold no bytes.
+      hints = chunk.empty? ? SUPPORTED_ENCODINGS - [Encoding::UTF_8] : EncodingScorer.encodings
+      if utf8.ascii_only? && hints.include?(hint_encoding)
         return detection(hint_encoding, 0.6, "".b.freeze, utf8, binary: false)
       end
       return detection(Encoding::UTF_8, utf8.ascii_only? ? 0.5 : 0.9, "".b.freeze, utf8, binary: false)

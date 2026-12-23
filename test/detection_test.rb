@@ -123,6 +123,16 @@ class DetectionTest < Minitest::Test
     end
   end
 
+  def test_empty_input_takes_the_encoding_of_any_hint
+    %w[UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE Windows-31J EUC-JP ISO-2022-JP GBK Big5 EUC-KR Windows-1252].each do |hint|
+      result = Menkar.detect("".b, hint: hint)
+      assert_equal Encoding.find(hint), result.encoding
+      assert_equal "", Menkar.decode("".b, result)
+      refute result.binary
+    end
+    assert_equal Encoding::UTF_8, Menkar.detect("".b).encoding
+  end
+
   def test_ascii_ignores_hints_that_cannot_decode_it
     %w[UTF-16LE UTF-16BE UTF-32LE UTF-32BE].each do |hint|
       result = Menkar.detect("plain\n", hint: hint)
