@@ -103,6 +103,9 @@ class DetectionTest < Minitest::Test
       "  Class: 類別\n" => %w[Big5],
       "error: 處理失敗，請重試\n" => %w[Big5],
       "delete: 삭제하시겠습니까?\n" => %w[EUC-KR],
+      "네트워크 암호 변경 옵션" => %w[EUC-KR],
+      "- 충격\n" => %w[EUC-KR],
+      "图标" => %w[GBK],
       "- Löwa\n- Álex\n- Järvi\n" => %w[Windows-1252],
       "redefinição da operação" => %w[Windows-1252]
     }.each do |text, encodings|
@@ -131,6 +134,14 @@ class DetectionTest < Minitest::Test
       refute result.binary
     end
     assert_equal Encoding::UTF_8, Menkar.detect("".b).encoding
+  end
+
+  def test_hint_decides_the_encoding_of_a_few_characters
+    {"GBK" => %w[桂 陕 秦], "Big5" => %w[陸 溫 衛], "EUC-KR" => %w[벌 늪]}.each do |name, texts|
+      texts.each { |text| assert_equal Encoding.find(name), Menkar.detect(text.encode(name).b, hint: name).encoding, text }
+    end
+    sentence = "失敗した処理を再実行する".encode(Encoding::EUC_JP).b
+    assert_equal Encoding::EUC_JP, Menkar.detect(sentence, hint: "GBK").encoding
   end
 
   def test_ascii_ignores_hints_that_cannot_decode_it
