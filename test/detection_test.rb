@@ -141,4 +141,29 @@ class DetectionTest < Minitest::Test
       end
     end
   end
+
+  def test_detect_file_accepts_a_hint
+    Tempfile.create("menkar") do |file|
+      file.write("plain")
+      file.flush
+      assert_equal Encoding::EUC_JP, Menkar.detect_file(file.path, hint: "EUC-JP").encoding
+      assert_raises(Menkar::Error) { Menkar.detect_file(file.path, hint: "nope") }
+    end
+  end
+
+  def test_candidates_rank_every_encoding_that_fits
+    bytes = "失敗".encode("EUC-JP").b
+    candidates = Menkar.candidates(bytes)
+    assert_equal Menkar.detect(bytes), candidates.first
+    assert_equal candidates.map(&:confidence).sort.reverse, candidates.map(&:confidence)
+    assert_equal candidates.map(&:encoding).uniq, candidates.map(&:encoding)
+    assert_includes candidates.map(&:encoding), Encoding::GBK
+    candidates.each { |candidate| assert Menkar.roundtrip?(bytes, candidate) }
+    assert_equal Encoding::GBK, Menkar.candidates(bytes, hint: "GBK").find { |candidate| candidate.encoding == Encoding::GBK }.encoding
+
+    assert_equal Encoding::UTF_8, Menkar.candidates("日本").first.encoding
+    assert_equal [Encoding::UTF_8], Menkar.candidates("\xEF\xBB\xBFa".b).map(&:encoding)
+    assert_empty Menkar.candidates("\x00\x01\x02\x03".b * 20)
+    assert_raises(Menkar::Error) { Menkar.candidates("x", sample: 3) }
+  end
 end

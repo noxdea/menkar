@@ -54,4 +54,13 @@ class TranscodingTest < Minitest::Test
     assert_equal ["a\r\nb\r\n", :lf], Menkar.normalize_newlines("a\nb\n", to: :crlf)
     assert_raises(Menkar::Error) { Menkar.normalize_newlines("x", to: :native) }
   end
+
+  def test_unencodable_lists_the_characters_that_cannot_be_saved
+    detection = Menkar.detect("日本".encode(Encoding::Windows_31J).b, hint: Encoding::Windows_31J)
+    assert_empty Menkar.unencodable("日本\r\n", detection)
+    assert_equal ["😀", "é"], Menkar.unencodable("日😀é本😀", detection)
+    assert_empty Menkar.unencodable("日😀", Menkar.detect("\xEF\xBB\xBFx".b))
+    assert_raises(Menkar::Error) { Menkar.unencodable("\xFF", detection) }
+    assert_raises(Menkar::Error) { Menkar.unencodable("x", Menkar.detect("\x00\x01\x02\x03".b * 20)) }
+  end
 end

@@ -13,6 +13,9 @@
 - Ignore UTF-16 and UTF-32 hints for ASCII bytes, which those encodings cannot
   decode.
 - Do not report mixed newlines when the sample ends inside a CRLF.
+- Add `Menkar.candidates`, which ranks every encoding that fits the bytes.
+- Add `Menkar.unencodable`, which lists the characters an encoding cannot hold.
+- Accept `hint:` in `Menkar.detect_file`.
 
 ## 0.1.0 - 2026-09-16
 

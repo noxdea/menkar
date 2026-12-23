@@ -76,20 +76,18 @@ module Menkar
 
     def encodings = CANDIDATES.map(&:first)
 
-    def legacy(bytes, hint, truncated:)
-      scored = []
-      CANDIDATES.each do |encoding, language|
+    # Every encoding that can hold the bytes, best first.
+    def ranked(bytes, hint, truncated:)
+      scored = CANDIDATES.filter_map do |encoding, language|
         text = decode(bytes, encoding, truncated: truncated)
         next unless text && textual?(text)
 
         score = language_score(text, encoding, language)
         score += 0.7 if encoding == hint
-        scored << [score, encoding, text]
+        [score, encoding, text]
       end
-      return [nil, nil, nil] if scored.empty?
-
-      score, encoding, text = scored.max_by(&:first)
-      [encoding, confidence(score), text]
+      scored.sort_by.with_index { |(score, _encoding, _text), index| [-score, index] }
+        .map { |score, encoding, text| [encoding, confidence(score), text] }
     end
 
     def decode(bytes, encoding, truncated:)

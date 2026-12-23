@@ -55,7 +55,8 @@ text = Menkar.decode(bytes, detection) # valid UTF-8; original newlines remain
 updated = text.sub("旧", "新")
 
 unless Menkar.roundtrip?(updated, detection)
-  warn "The edited text cannot be saved in #{detection.encoding.name}"
+  characters = Menkar.unencodable(updated, detection)
+  warn "#{detection.encoding.name} cannot hold #{characters.join(" ")}"
 end
 File.binwrite("legacy.txt", Menkar.encode(updated, detection))
 ```
@@ -74,7 +75,16 @@ unix_text, original = Menkar.normalize_newlines(text, to: :lf)
 bytes. The default is 64 KiB and the accepted maximum is 16 MiB. Supported
 legacy encodings are Windows-31J (Shift_JIS), EUC-JP, ISO-2022-JP,
 Windows-1252, GBK, Big5, and EUC-KR. A hint is an encoding name, `Encoding`, or
-`{encoding: ...}` and adjusts a statistical score; a BOM always wins.
+`{encoding: ...}` and adjusts a statistical score; a BOM always wins. `detect`,
+`detect_file`, and `candidates` accept it.
+
+Short text can fit several encodings. `candidates` returns a detection for each
+of them, best first, for example to fill a "Reopen with encoding" menu:
+
+```ruby
+Menkar.candidates("月曜日".encode("EUC-JP").b).map { |candidate| candidate.encoding.name }
+# => ["EUC-JP", "GBK", "EUC-KR", "Big5", "Windows-1252"]
+```
 
 Detection is evidence, not a save policy. Callers decide whether to reload or
 convert, warn for mixed newlines, and require confirmation when `roundtrip?`

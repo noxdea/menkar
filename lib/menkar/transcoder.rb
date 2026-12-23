@@ -47,6 +47,16 @@ module Menkar
     false
   end
 
+  def unencodable(string, detection)
+    validate_detection!(detection)
+    raise Error, "cannot encode binary input" if detection.binary
+    raise Error, "string must be valid text" unless string.is_a?(String) && string.valid_encoding?
+
+    string.encode(Encoding::UTF_8).each_char.uniq.reject { |character| roundtrip?(character, detection) }
+  rescue EncodingError => error
+    raise Error, "cannot encode #{detection.encoding.name}: #{error.message}"
+  end
+
   def normalize_newlines(string, to: :lf)
     raise Error, "string must be valid text" unless string.is_a?(String) && string.valid_encoding?
     replacement = NEWLINES.fetch(to) { raise Error, "newline must be :lf, :crlf, or :cr" }

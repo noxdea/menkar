@@ -30,10 +30,12 @@ module Menkar
   end
 
   def self.detect: (String bytes, ?hint: untyped, ?sample: Integer) -> Detection
-  def self.detect_file: (String path, ?sample: Integer) -> Detection
+  def self.candidates: (String bytes, ?hint: untyped, ?sample: Integer) -> Array[Detection]
+  def self.detect_file: (String path, ?hint: untyped, ?sample: Integer) -> Detection
   def self.binary?: (String bytes) -> bool
   def self.decode: (String bytes, Detection detection) -> String
   def self.encode: (String string, Detection detection) -> String
   def self.roundtrip?: (String value, Detection detection) -> bool
+  def self.unencodable: (String string, Detection detection) -> Array[String]
   def self.normalize_newlines: (String string, ?to: :lf | :crlf | :cr) -> [String, Symbol]
 end

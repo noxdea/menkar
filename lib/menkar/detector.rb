@@ -52,20 +52,32 @@ module Menkar
       return detection(Encoding::UTF_8, utf8.ascii_only? ? 0.5 : 0.9, "".b.freeze, utf8, binary: false)
     end
 
-    encoding, confidence, text = EncodingScorer.legacy(chunk, hint_encoding, truncated: truncated)
+    encoding, confidence, text = EncodingScorer.ranked(chunk, hint_encoding, truncated: truncated).first
     return detection(nil, 1.0, "".b.freeze, nil, binary: true) unless encoding
 
     detection(encoding, confidence, "".b.freeze, text, binary: false)
   end
 
-  def detect_file(path, sample: DEFAULT_SAMPLE)
+  def candidates(bytes, hint: nil, sample: DEFAULT_SAMPLE)
+    best = detect(bytes, hint: hint, sample: sample)
+    return [] if best.binary
+    return [best] if !best.bom.empty? || ![Encoding::UTF_8, *EncodingScorer.encodings].include?(best.encoding)
+
+    chunk = (bytes.byteslice(0, sample) || "").b
+    others = EncodingScorer.ranked(chunk, normalize_hint(hint), truncated: bytes.bytesize > chunk.bytesize)
+    [best] + others.reject { |encoding, _confidence, _text| encoding == best.encoding }.map do |encoding, confidence, text|
+      detection(encoding, [confidence, best.confidence].min, "".b.freeze, text, binary: false)
+    end
+  end
+
+  def detect_file(path, hint: nil, sample: DEFAULT_SAMPLE)
     limit = validate_sample!(sample)
     unless path.is_a?(String) && path.valid_encoding? && !path.include?("\0")
       raise Error, "path must be a valid String without NUL bytes"
     end
 
     bytes = File.open(path, "rb") { |file| file.read(limit + 1) || "".b }
-    detect(bytes, sample: limit)
+    detect(bytes, hint: hint, sample: limit)
   rescue SystemCallError => error
     raise Error, "cannot read #{path}: #{error.message}"
   end
