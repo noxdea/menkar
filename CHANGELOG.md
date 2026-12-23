@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-24
 
 - Detect short legacy text, UTF-16, and binary data without scanning large
   character tables or every byte in Ruby. Four bytes of GBK took over 20 ms.
