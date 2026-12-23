@@ -8,6 +8,11 @@
   Japanese, Chinese, and Korean text with little kana or many ASCII letters was
   often taken for another language. Confidence values and the weight of hints
   changed with the scores.
+- Detect UTF-16 without a BOM when the text holds little ASCII. It was reported
+  as binary.
+- Ignore UTF-16 and UTF-32 hints for ASCII bytes, which those encodings cannot
+  decode.
+- Do not report mixed newlines when the sample ends inside a CRLF.
 
 ## 0.1.0 - 2026-09-16
 

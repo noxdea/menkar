@@ -98,7 +98,9 @@ module Menkar
         source = bytes.byteslice(0, bytes.bytesize - cut).dup.force_encoding(encoding)
         next unless source.valid_encoding?
 
-        return source.encode(Encoding::UTF_8)
+        text = source.encode(Encoding::UTF_8)
+        # The sample may end between the two characters of a CRLF.
+        return truncated ? text.chomp("\r") : text
       rescue EncodingError
         next
       end
@@ -110,6 +112,11 @@ module Menkar
       return false if text.include?("\0")
 
       text.count("\x00-\x08\x0B\x0E-\x1F").fdiv(text.length) < 0.05
+    end
+
+    # Whether text read as UTF-16 looks written rather than like reinterpreted data.
+    def plausible?(text)
+      text.match?(/[\t\n\r \u3000]/) && text.match?(/\A[[:print:]\t\n\f\r]*\z/)
     end
 
     def confidence(score)

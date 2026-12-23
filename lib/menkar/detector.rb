@@ -31,8 +31,8 @@ module Menkar
     end
 
     if chunk.include?("\0")
-      encoding, text = nul_encoding(chunk, truncated: truncated)
-      return detection(encoding, 0.95, "".b.freeze, text, binary: false) if encoding
+      encoding, confidence, text = nul_encoding(chunk, truncated: truncated)
+      return detection(encoding, confidence, "".b.freeze, text, binary: false) if encoding
 
       return detection(nil, 1.0, "".b.freeze, nil, binary: true)
     end
@@ -46,7 +46,7 @@ module Menkar
 
     utf8 = EncodingScorer.decode(chunk, Encoding::UTF_8, truncated: truncated)
     if utf8
-      if utf8.ascii_only? && hint_encoding && hint_encoding != Encoding::UTF_8
+      if utf8.ascii_only? && EncodingScorer.encodings.include?(hint_encoding)
         return detection(hint_encoding, 0.6, "".b.freeze, utf8, binary: false)
       end
       return detection(Encoding::UTF_8, utf8.ascii_only? ? 0.5 : 0.9, "".b.freeze, utf8, binary: false)
@@ -115,9 +115,15 @@ module Menkar
 
     options.uniq.each do |encoding|
       text = EncodingScorer.decode(bytes, encoding, truncated: truncated)
-      return [encoding, text] if text && EncodingScorer.textual?(text)
+      return [encoding, 0.95, text] if text && EncodingScorer.textual?(text)
     end
-    [nil, nil]
+
+    # Text with little ASCII has few NUL bytes: only its spaces, digits, and newlines.
+    texts = [Encoding::UTF_16LE, Encoding::UTF_16BE].filter_map do |encoding|
+      text = EncodingScorer.decode(bytes, encoding, truncated: truncated)
+      [encoding, 0.7, text] if text && EncodingScorer.plausible?(text)
+    end
+    texts.max_by { |_encoding, _confidence, text| text.count("\t\n\r -~\u3000-\u30FF") } || [nil, nil, nil]
   end
   private_class_method :nul_encoding
 

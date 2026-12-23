@@ -111,4 +111,34 @@ class DetectionTest < Minitest::Test
       end
     end
   end
+
+  def test_bomless_utf16_with_little_ascii_is_not_binary
+    ["日本語のテキスト\nです。\n", "一　二\n", "Привет, мир\n", "한국어 문장\n"].each do |text|
+      %w[UTF-16LE UTF-16BE].each do |name|
+        bytes = text.encode(name).b
+        result = Menkar.detect(bytes)
+        assert_equal Encoding.find(name), result.encoding, "#{text} in #{name}"
+        assert_equal text, Menkar.decode(bytes, result)
+      end
+    end
+  end
+
+  def test_ascii_ignores_hints_that_cannot_decode_it
+    %w[UTF-16LE UTF-16BE UTF-32LE UTF-32BE].each do |hint|
+      result = Menkar.detect("plain\n", hint: hint)
+      assert_equal Encoding::UTF_8, result.encoding
+      assert_equal "plain\n", Menkar.decode("plain\n", result)
+    end
+  end
+
+  def test_samples_ending_inside_a_character_or_newline
+    text = "日本語\r\n本文です\r\n" * 4
+    %w[UTF-8 Windows-31J EUC-JP ISO-2022-JP UTF-16LE UTF-16BE].each do |name|
+      bytes = text.encode(name).b
+      (24...bytes.bytesize).each do |sample|
+        result = Menkar.detect(bytes, sample: sample)
+        assert_equal [Encoding.find(name), :crlf], [result.encoding, result.newline], "#{name} at #{sample}"
+      end
+    end
+  end
 end
