@@ -107,7 +107,8 @@ class DetectionTest < Minitest::Test
       "- 충격\n" => %w[EUC-KR],
       "图标" => %w[GBK],
       "- Löwa\n- Álex\n- Järvi\n" => %w[Windows-1252],
-      "redefinição da operação" => %w[Windows-1252]
+      "redefinição da operação" => %w[Windows-1252],
+      "Annuler\u00A0?" => %w[Windows-1252]
     }.each do |text, encodings|
       encodings.each do |name|
         assert_equal Encoding.find(name), Menkar.detect(text.encode(name).b).encoding, "#{text} in #{name}"

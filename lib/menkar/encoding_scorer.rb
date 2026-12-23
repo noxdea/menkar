@@ -74,7 +74,7 @@ module Menkar
     HALFWIDTH_KANA = /[\uFF61-\uFF9F]+/
     CJK_PUNCTUATION = /[\u3000-\u301F\uFF01-\uFF5E]+/
     LATIN = /[\u00C0-\u00FF]+/
-    WESTERN = /(?<![^\x00-\x7F])[\u00A1\u00A3\u00A7-\u00AB\u00AE\u00B0\u00B4\u00B7\u00BA-\u00BF\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u0178\u2013-\u2026\u20AC](?![^\x00-\x7F])/
+    WESTERN = /(?<![^\x00-\x7F])[\u00A0\u00A1\u00A3\u00A7-\u00AB\u00AE\u00B0\u00B4\u00B7\u00BA-\u00BF\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u0178\u2013-\u2026\u20AC](?![^\x00-\x7F])/
 
     module_function
 
