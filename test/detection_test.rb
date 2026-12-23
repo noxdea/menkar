@@ -92,4 +92,23 @@ class DetectionTest < Minitest::Test
     refute_respond_to detection, :encoding=
     assert_same detection, detection.with
   end
+
+  def test_short_text_is_not_mistaken_for_another_language
+    {
+      "失敗した処理を再実行する" => %w[Windows-31J EUC-JP],
+      "status: 実行待ち\n" => %w[Windows-31J EUC-JP],
+      "month: 月曜日\n" => %w[Windows-31J EUC-JP],
+      "  Language: 语言\n" => %w[GBK],
+      "LastRetry: 最后一次重试\n" => %w[GBK],
+      "  Class: 類別\n" => %w[Big5],
+      "error: 處理失敗，請重試\n" => %w[Big5],
+      "delete: 삭제하시겠습니까?\n" => %w[EUC-KR],
+      "- Löwa\n- Álex\n- Järvi\n" => %w[Windows-1252],
+      "redefinição da operação" => %w[Windows-1252]
+    }.each do |text, encodings|
+      encodings.each do |name|
+        assert_equal Encoding.find(name), Menkar.detect(text.encode(name).b).encoding, "#{text} in #{name}"
+      end
+    end
+  end
 end
