@@ -116,8 +116,8 @@ module Menkar
     columns[position % 4] += 1 while (position = bytes.index("\0", position + 1))
     if bytes.bytesize >= 4
       groups = bytes.bytesize / 4
-      options << Encoding::UTF_32LE if columns[1..].all? { |count| count.fdiv(groups) > 0.6 }
-      options << Encoding::UTF_32BE if columns[0, 3].all? { |count| count.fdiv(groups) > 0.6 }
+      options << Encoding::UTF_32LE if columns[2..].all? { |count| count.fdiv(groups) > 0.6 }
+      options << Encoding::UTF_32BE if columns[0, 2].all? { |count| count.fdiv(groups) > 0.6 }
     end
     if bytes.bytesize >= 2
       pairs = bytes.bytesize / 2

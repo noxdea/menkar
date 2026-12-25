@@ -108,11 +108,43 @@ class DetectionTest < Minitest::Test
       "图标" => %w[GBK],
       "- Löwa\n- Álex\n- Järvi\n" => %w[Windows-1252],
       "redefinição da operação" => %w[Windows-1252],
-      "Annuler\u00A0?" => %w[Windows-1252]
+      "Annuler\u00A0?" => %w[Windows-1252],
+      "ﾌﾘｶﾞﾅ,ﾔﾏﾀﾞ ﾀﾛｳ" => %w[Windows-31J],
+      "ｱ" => %w[Windows-31J]
     }.each do |text, encodings|
       encodings.each do |name|
         assert_equal Encoding.find(name), Menkar.detect(text.encode(name).b).encoding, "#{text} in #{name}"
       end
+    end
+  end
+
+  def test_single_byte_encodings_are_told_apart_by_their_letters
+    {
+      "Příliš žluťoučký kůň úpěl ďábelské ódy" => %w[Windows-1250 ISO-8859-2],
+      "Zażółć gęślą jaźń" => %w[Windows-1250 ISO-8859-2],
+      "Привет, мир! Файл не найден, попробуйте ещё раз" => %w[Windows-1251 KOI8-R IBM866],
+      "Привіт, світе! Файл не знайдено, спробуйте ще раз" => %w[Windows-1251 KOI8-U],
+      "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία" => %w[Windows-1253],
+      "Pijamalı hasta yağız şoföre çabucak güvendi" => %w[Windows-1254],
+      "דג סקרן שט בים מאוכזב ולפתע מצא חברה" => %w[Windows-1255],
+      "النص العربي في هذا الملف القديم" => %w[Windows-1256],
+      "Įlinkdama fechtuotojo špaga sublykčiojusi pragręžė apvalų arbūzą" => %w[Windows-1257],
+      "เป็นมนุษย์สุดประเสริฐเลิศคุณค่า" => %w[Windows-874],
+      "Le cœur déçu mais l'âme plutôt naïve" => %w[Windows-1252],
+      "<B>Österreich</B> <A>España</A>" => %w[Windows-1252]
+    }.each do |text, encodings|
+      encodings.each do |name|
+        bytes = text.encode(name).b
+        detection = Menkar.detect(bytes)
+        assert_equal Encoding.find(name), detection.encoding, "#{text} in #{name}"
+        assert Menkar.roundtrip?(bytes, detection)
+      end
+    end
+  end
+
+  def test_bomless_utf32_outside_of_latin_is_not_binary
+    [Encoding::UTF_32LE, Encoding::UTF_32BE].each do |encoding|
+      assert_equal encoding, Menkar.detect("Привет, мир\n".encode(encoding).b).encoding
     end
   end
 

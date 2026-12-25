@@ -28,7 +28,7 @@ indentation, then performs strict and reversible transcoding.
 ## Features
 
 - BOM, binary-data, encoding, newline, and indentation detection
-- UTF-8 plus seven Japanese, Chinese, Korean, and Western legacy encodings
+- UTF-8 plus 19 legacy encodings of East Asian, European, Cyrillic, Greek, Turkish, Hebrew, Arabic, and Thai text
 - Strict decode, encode, and round-trip checks without replacement characters
 - BOM preservation and explicit newline normalization
 - Bounded sampling for predictable memory and runtime
@@ -73,8 +73,9 @@ unix_text, original = Menkar.normalize_newlines(text, to: :lf)
 
 `detect_file` reads at most `sample + 1` bytes; `detect` examines only `sample`
 bytes. The default is 64 KiB and the accepted maximum is 16 MiB. Supported
-legacy encodings are Windows-31J (Shift_JIS), EUC-JP, ISO-2022-JP,
-Windows-1252, GBK, Big5, and EUC-KR. A hint is an encoding name, `Encoding`, or
+legacy encodings are Windows-31J (Shift_JIS), EUC-JP, ISO-2022-JP, GBK, Big5,
+EUC-KR, Windows-1250 to Windows-1257, ISO-8859-2, KOI8-R, KOI8-U, IBM866, and
+Windows-874 (TIS-620). A hint is an encoding name, `Encoding`, or
 `{encoding: ...}` and adjusts a statistical score; a BOM always wins. `detect`,
 `detect_file`, and `candidates` accept it.
 
@@ -85,6 +86,11 @@ of them, best first, for example to fill a "Reopen with encoding" menu:
 Menkar.candidates("月曜日".encode("EUC-JP").b).map { |candidate| candidate.encoding.name }
 # => ["EUC-JP", "GBK", "EUC-KR", "Big5", "Windows-1252"]
 ```
+
+Single-byte encodings accept nearly any bytes and are told apart by the letters
+of the languages written in them, so a few words may not be enough. Text that
+fits several of them equally is reported as Windows-1252. ISO-8859-1, ISO-8859-7,
+and ISO-8859-9 text is reported as the Windows encoding that extends it.
 
 Detection is evidence, not a save policy. Callers decide whether to reload or
 convert, warn for mixed newlines, and require confirmation when `roundtrip?`
