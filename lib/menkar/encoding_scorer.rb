@@ -68,6 +68,10 @@ module Menkar
     end.freeze
     private_constant :EVERYDAY
 
+    # Written Chinese, Japanese, and Korean score above this, and other text read as such below.
+    EAST_ASIAN_SCORE = 1.0
+    private_constant :EAST_ASIAN_SCORE
+
     # String#count expands a character range into a table on every call, which takes
     # milliseconds for wide ranges however short the text is.
     KANA = /[\u3040-\u30FF]+/
@@ -78,7 +82,7 @@ module Menkar
 
     module_function
 
-    def encodings = CANDIDATES.map(&:first)
+    def encodings = CANDIDATES.map(&:first) | SingleByte::ENCODINGS.keys
 
     # Every encoding that can hold the bytes, best first.
     def ranked(bytes, hint, truncated:)
@@ -87,13 +91,36 @@ module Menkar
         next unless text && textual?(text)
 
         score = language_score(text, encoding, language)
-        # A few characters say little about the language, so a hint counts for more.
-        score += 0.7 + 0.5.fdiv(text.count("^\x00-\x7F").clamp(1..)) if encoding == hint
-        [score, encoding, text]
+        [score + (encoding == hint ? hint_score(text) : 0), encoding, text]
+      end
+      best = scored.max_by(&:first)
+      if best.nil? || best[1] == Encoding::Windows_1252 || best[0] < EAST_ASIAN_SCORE || SingleByte::ENCODINGS.key?(hint)
+        scored += single_bytes(bytes, hint, best, truncated: truncated)
       end
       scored.sort_by.with_index { |(score, _encoding, _text), index| [-score, index] }
         .map { |score, encoding, text| [encoding, confidence(score), text] }
     end
+
+    # A few characters say little about the language, so a hint counts for more.
+    def hint_score(text) = 0.7 + 0.5.fdiv(text.count("^\x00-\x7F").clamp(1..))
+    private_class_method :hint_score
+
+    # The other single-byte encodings, scored by how much better than the best one they fit.
+    def single_bytes(bytes, hint, best, truncated:)
+      shares = SingleByte.shares(bytes)
+      western = shares.delete(Encoding::Windows_1252)
+      least = best && best[1] == Encoding::Windows_1252 && western ? western + 0.02 : 0.95 + 0.2.fdiv(bytes.count("\x80-\xFF".b).clamp(1..))
+      shares.filter_map do |encoding, share|
+        next if share < 0.5 && encoding != hint
+
+        text = decode(bytes, encoding, truncated: truncated)
+        next unless text && textual?(text)
+
+        score = best ? best[0] + (share - least) * 0.5 : 0.2 + share * 2
+        [score + (encoding == hint ? hint_score(text) : 0), encoding, text]
+      end
+    end
+    private_class_method :single_bytes
 
     def decode(bytes, encoding, truncated:)
       cuts = truncated ? 0..[4, bytes.bytesize].min : 0..0

@@ -60,10 +60,11 @@ module Menkar
   private_class_method :newline_kind
 end
 
+require_relative "menkar/single_byte"
 require_relative "menkar/encoding_scorer"
 require_relative "menkar/detector"
 require_relative "menkar/transcoder"
 
 module Menkar
-  private_constant :BOMS, :SUPPORTED_ENCODINGS, :NEWLINES, :EncodingScorer
+  private_constant :BOMS, :SUPPORTED_ENCODINGS, :NEWLINES, :EncodingScorer, :SingleByte
 end

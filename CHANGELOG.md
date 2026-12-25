@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Detect Windows-1250, Windows-1251, Windows-1253 to Windows-1257, ISO-8859-2,
+  KOI8-R, KOI8-U, IBM866, and Windows-874. Text in them was reported as
+  Windows-1252 or binary. They are also accepted as hints.
+- Detect UTF-32 without a BOM when the text is not Latin. It was reported as
+  binary.
+
 ## 0.1.1 - 2026-12-24
 
 - Detect short legacy text, UTF-16, and binary data without scanning large
