@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-12-28
 
 - Detect Windows-1250, Windows-1251, Windows-1253 to Windows-1257, ISO-8859-2,
   KOI8-R, KOI8-U, IBM866, and Windows-874. Text in them was reported as
