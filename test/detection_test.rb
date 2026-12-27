@@ -205,6 +205,43 @@ class DetectionTest < Minitest::Test
     end
   end
 
+  def test_vendor_characters_keep_the_language
+    {
+      "第①章 ㈱山田商事の請求書について" => "CP51932",
+      "髙橋さんと﨑山さんが来ました｡" => "CP51932",
+      "丂丄の補助漢字と①を使う文書です。" => "eucJP-ms",
+      "半角ｶﾅと①の混在" => "CP50221",
+      "똠방각하 펲시콜라를 마셨다" => "CP949",
+      "这是一个测试文件，请查看𠮷字。" => "GB18030"
+    }.each do |text, name|
+      bytes = text.encode(name).b
+      detection = Menkar.detect(bytes)
+      assert_equal Encoding.find(name), detection.encoding, text
+      assert_equal text, Menkar.decode(bytes, detection)
+      assert Menkar.roundtrip?(bytes, detection)
+    end
+    assert_equal Encoding::EUC_KR, Menkar.detect("안녕하세요 여러분".encode("EUC-KR").b).encoding
+    assert_equal Encoding::CP949, Menkar.detect("안녕하세요 여러분".encode("EUC-KR").b, hint: "CP949").encoding
+  end
+
+  def test_encodings_of_dos_mac_and_iso
+    russian = "Все люди рождаются свободными и равными в своем достоинстве и правах."
+    {
+      "ISO-8859-5" => russian, "IBM855" => russian, "macCyrillic" => russian,
+      "ISO-8859-6" => "يولد جميع الناس أحرارا متساوين في الكرامة والحقوق",
+      "ISO-8859-15" => "L'œuf et le cœur coûtent 10 € à la sœur",
+      "IBM850" => "Tous les êtres humains naissent libres et égaux en dignité, là où ça commence",
+      "macRoman" => "Tous les êtres humains naissent libres et égaux en dignité, là où ça commence",
+      "IBM852" => "Wszyscy ludzie rodzą się wolni i równi pod względem swej godności i swych praw",
+      "ISO-8859-4" => "Visi cilvēki piedzimst brīvi un vienlīdzīgi savā pašcieņā un tiesībās"
+    }.each do |name, text|
+      bytes = text.encode(name).b
+      assert_equal text, Menkar.decode(bytes, Menkar.detect(bytes)), name
+      assert_equal Encoding.find(name), Menkar.detect(bytes, hint: name).encoding
+    end
+    assert_equal Encoding::Windows_1251, Menkar.detect(russian.encode("Windows-1251").b).encoding
+  end
+
   def test_candidates_rank_every_encoding_that_fits
     bytes = "失敗".encode("EUC-JP").b
     candidates = Menkar.candidates(bytes)

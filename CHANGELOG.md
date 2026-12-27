@@ -5,6 +5,12 @@
 - Detect Windows-1250, Windows-1251, Windows-1253 to Windows-1257, ISO-8859-2,
   KOI8-R, KOI8-U, IBM866, and Windows-874. Text in them was reported as
   Windows-1252 or binary. They are also accepted as hints.
+- Detect ISO-8859-4, ISO-8859-5, ISO-8859-6, ISO-8859-13, ISO-8859-15,
+  ISO-8859-16, IBM850, IBM852, IBM855, macRoman, and macCyrillic.
+- Recognize Japanese, Chinese, and Korean text with characters of vendor
+  extensions, such as ①, ㈱, and 髙 in EUC-JP, and report it as CP51932, eucJP-ms,
+  CP50221, GB18030, or CP949. It was taken for another language or for binary.
+- Do not read European text with few accented letters as Chinese.
 - Detect UTF-32 without a BOM when the text is not Latin. It was reported as
   binary.
 

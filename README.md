@@ -28,7 +28,7 @@ indentation, then performs strict and reversible transcoding.
 ## Features
 
 - BOM, binary-data, encoding, newline, and indentation detection
-- UTF-8 plus 19 legacy encodings of East Asian, European, Cyrillic, Greek, Turkish, Hebrew, Arabic, and Thai text
+- UTF-8 plus 30 legacy encodings of East Asian, European, Cyrillic, Greek, Turkish, Hebrew, Arabic, and Thai text
 - Strict decode, encode, and round-trip checks without replacement characters
 - BOM preservation and explicit newline normalization
 - Bounded sampling for predictable memory and runtime
@@ -74,8 +74,11 @@ unix_text, original = Menkar.normalize_newlines(text, to: :lf)
 `detect_file` reads at most `sample + 1` bytes; `detect` examines only `sample`
 bytes. The default is 64 KiB and the accepted maximum is 16 MiB. Supported
 legacy encodings are Windows-31J (Shift_JIS), EUC-JP, ISO-2022-JP, GBK, Big5,
-EUC-KR, Windows-1250 to Windows-1257, ISO-8859-2, KOI8-R, KOI8-U, IBM866, and
-Windows-874 (TIS-620). A hint is an encoding name, `Encoding`, or
+EUC-KR, Windows-1250 to Windows-1257, ISO-8859-2, ISO-8859-4 to ISO-8859-6,
+ISO-8859-13, ISO-8859-15, ISO-8859-16, KOI8-R, KOI8-U, IBM850 (CP850), IBM852,
+IBM855, IBM866, macRoman, macCyrillic, and Windows-874 (TIS-620). Text with
+characters that only a vendor extension holds, such as ① in EUC-JP, is reported as
+CP51932, eucJP-ms, CP50221, GB18030, or CP949. A hint is an encoding name, `Encoding`, or
 `{encoding: ...}` and adjusts a statistical score; a BOM always wins. `detect`,
 `detect_file`, and `candidates` accept it.
 

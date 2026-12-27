@@ -12,6 +12,14 @@ module Menkar
       [Encoding::Windows_1252, :western]
     ].freeze
 
+    # Vendor encodings with more characters, such as ① and 髙, for text that the standard one cannot hold.
+    WIDER = {
+      Encoding::EUC_JP => [Encoding::CP51932, Encoding::EUC_JP_MS],
+      Encoding::ISO_2022_JP => [Encoding::CP50221],
+      Encoding::GBK => [Encoding::GB18030],
+      Encoding::EUC_KR => [Encoding::CP949]
+    }.freeze
+
     # The language scores look at the text up to this many non-ASCII characters.
     EVIDENCE = /\A(?:[\x00-\x7F]*+[^\x00-\x7F]){1,4096}/
 
@@ -69,7 +77,7 @@ module Menkar
     private_constant :EVERYDAY
 
     # Written Chinese, Japanese, and Korean score above this, and other text read as such below.
-    EAST_ASIAN_SCORE = 1.0
+    EAST_ASIAN_SCORE = 1.3
     private_constant :EAST_ASIAN_SCORE
 
     # String#count expands a character range into a table on every call, which takes
@@ -78,49 +86,65 @@ module Menkar
     HALFWIDTH_KANA = /[\uFF61-\uFF9F]+/
     CJK_PUNCTUATION = /[\u3000-\u301F\uFF01-\uFF5E]+/
     LATIN = /[\u00C0-\u00FF]+/
+    # A single character inside a word of ASCII letters is an accented letter and the one after it.
+    LONELY = /(?<=[A-Za-z])[^\x00-\x7F](?![^\x00-\x7F])/
     WESTERN = /(?<![^\x00-\x7F])[\u00A0\u00A1\u00A3\u00A7-\u00AB\u00AE\u00B0\u00B4\u00B7\u00BA-\u00BF\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u0178\u2013-\u2026\u20AC](?![^\x00-\x7F])/
 
     module_function
 
-    def encodings = CANDIDATES.map(&:first) | SingleByte::ENCODINGS.keys
+    def encodings = CANDIDATES.map(&:first) | SingleByte::ENCODINGS.keys | WIDER.values.flatten
 
-    # Every encoding that can hold the bytes, best first.
+    # Every encoding that can hold the bytes, best first. Lazy, as decoding takes most of the time.
     def ranked(bytes, hint, truncated:)
-      scored = CANDIDATES.filter_map do |encoding, language|
-        text = decode(bytes, encoding, truncated: truncated)
+      scored = CANDIDATES.filter_map do |standard, language|
+        encoding, text = decode_wide(bytes, standard, hint, truncated: truncated)
         next unless text && textual?(text)
 
-        score = language_score(text, encoding, language)
+        score = language_score(text, standard, language)
+        score -= 0.1 unless encoding == standard || encoding == hint
         [score + (encoding == hint ? hint_score(text) : 0), encoding, text]
       end
       best = scored.max_by(&:first)
       if best.nil? || best[1] == Encoding::Windows_1252 || best[0] < EAST_ASIAN_SCORE || SingleByte::ENCODINGS.key?(hint)
-        scored += single_bytes(bytes, hint, best, truncated: truncated)
+        scored += single_bytes(bytes, hint, best)
       end
-      scored.sort_by.with_index { |(score, _encoding, _text), index| [-score, index] }
-        .map { |score, encoding, text| [encoding, confidence(score), text] }
+      scored.sort_by.with_index { |(score, _encoding, _text), index| [-score, index] }.lazy.filter_map do |score, encoding, text|
+        text ||= decode(bytes, encoding, truncated: truncated)
+        [encoding, confidence(score), text] if text && textual?(text)
+      end
     end
 
     # A few characters say little about the language, so a hint counts for more.
-    def hint_score(text) = 0.7 + 0.5.fdiv(text.count("^\x00-\x7F").clamp(1..))
+    def hint_score(text) = 0.7 + 0.5.fdiv(text.count(text.encoding == Encoding::BINARY ? "\x80-\xFF".b : "^\x00-\x7F").clamp(1..))
     private_class_method :hint_score
 
     # The other single-byte encodings, scored by how much better than the best one they fit.
-    def single_bytes(bytes, hint, best, truncated:)
+    def single_bytes(bytes, hint, best)
       shares = SingleByte.shares(bytes)
       western = shares.delete(Encoding::Windows_1252)
-      least = best && best[1] == Encoding::Windows_1252 && western ? western + 0.02 : 0.95 + 0.2.fdiv(bytes.count("\x80-\xFF".b).clamp(1..))
+      least = best && best[1] == Encoding::Windows_1252 && western ? western + 0.01 : 0.95 + 0.2.fdiv(bytes.count("\x80-\xFF".b).clamp(1..))
       shares.filter_map do |encoding, share|
         next if share < 0.5 && encoding != hint
 
-        text = decode(bytes, encoding, truncated: truncated)
-        next unless text && textual?(text)
-
-        score = best ? best[0] + (share - least) * 0.5 : 0.2 + share * 2
-        [score + (encoding == hint ? hint_score(text) : 0), encoding, text]
+        # It differs from Windows-1252 only in rare symbols, so any better fit is a sign.
+        required = encoding == Encoding::ISO_8859_15 && western || least
+        score = best ? best[0] + (share - required) * 0.5 : 0.2 + share * 2
+        [score + (encoding == hint ? hint_score(bytes) : 0), encoding]
       end
     end
     private_class_method :single_bytes
+
+    # The narrowest encoding of a family that holds the bytes, or the hinted one.
+    def decode_wide(bytes, standard, hint, truncated:)
+      encodings = [standard, *WIDER[standard]]
+      # CP50221 takes bytes outside of ASCII for halfwidth kana, but such text is no JIS.
+      encodings -= [Encoding::CP50221] unless bytes.ascii_only?
+      encodings.partition { |encoding| encoding == hint }.flatten.each do |encoding|
+        text = decode(bytes, encoding, truncated: truncated)
+        return [encoding, text] if text
+      end
+      nil
+    end
 
     def decode(bytes, encoding, truncated:)
       cuts = truncated ? 0..[4, bytes.bytesize].min : 0..0
@@ -167,6 +191,7 @@ module Menkar
 
       score = 0.2 + ratio.call(evidence, CJK_PUNCTUATION) * 0.9 + evidence.count(COMMON.fetch(language)).fdiv(evidence.length)
       score += ratio.call(evidence, EVERYDAY.fetch(encoding == Encoding::ISO_2022_JP ? Encoding::EUC_JP : encoding)) * (language == :korean ? 1.3 : 1.2)
+      score -= ratio.call(text, LONELY) * 1.5
       score += ratio.call(evidence, KANA) * 2.5 + ratio.call(evidence, HALFWIDTH_KANA) * 0.6 if language == :japanese
       score
     end

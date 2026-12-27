@@ -39,9 +39,9 @@ module Menkar
 
     return detection(nil, 1.0, "".b.freeze, nil, binary: true) if binary_sample?(chunk)
 
-    if chunk.match?(/\e\$(?:@|B)|\e\([BJ]/n)
-      text = EncodingScorer.decode(chunk, Encoding::ISO_2022_JP, truncated: truncated)
-      return detection(Encoding::ISO_2022_JP, 0.99, "".b.freeze, text, binary: false) if text
+    if chunk.match?(/\e\$(?:@|B)|\e\([BIJ]/n)
+      encoding, text = EncodingScorer.decode_wide(chunk, Encoding::ISO_2022_JP, hint_encoding, truncated: truncated)
+      return detection(encoding, 0.99, "".b.freeze, text, binary: false) if text
     end
 
     utf8 = EncodingScorer.decode(chunk, Encoding::UTF_8, truncated: truncated)
@@ -67,7 +67,7 @@ module Menkar
 
     chunk = (bytes.byteslice(0, sample) || "").b
     others = EncodingScorer.ranked(chunk, normalize_hint(hint), truncated: bytes.bytesize > chunk.bytesize)
-    [best] + others.reject { |encoding, _confidence, _text| encoding == best.encoding }.map do |encoding, confidence, text|
+    [best] + others.reject { |encoding, _confidence, _text| encoding == best.encoding }.to_a.map do |encoding, confidence, text|
       detection(encoding, [confidence, best.confidence].min, "".b.freeze, text, binary: false)
     end
   end
