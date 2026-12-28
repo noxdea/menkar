@@ -63,4 +63,19 @@ class TranscodingTest < Minitest::Test
     assert_raises(Menkar::Error) { Menkar.unencodable("\xFF", detection) }
     assert_raises(Menkar::Error) { Menkar.unencodable("x", Menkar.detect("\x00\x01\x02\x03".b * 20)) }
   end
+
+  def test_invalid_arguments_raise_the_error_of_the_library
+    detection = Menkar.detect("text")
+    [
+      -> { Menkar.decode(nil, detection) }, -> { Menkar.encode(nil, detection) }, -> { Menkar.encode("\xFF", detection) }, -> { Menkar.encode("a", nil) },
+      -> { Menkar.unencodable(nil, detection) }, -> { Menkar.unencodable("a", nil) }, -> { Menkar.decode("a", detection.with(encoding: nil)) },
+      -> { Menkar.normalize_newlines(nil) }, -> { Menkar.normalize_newlines("\xFF") }
+    ].each_with_index { |call, index| assert_raises(Menkar::Error, "call #{index}") { call.call } }
+    assert_same false, Menkar.roundtrip?(nil, detection)
+
+    binary = Menkar.detect("\x00\x01\x02\x03".b * 20)
+    [binary.with(encoding: Encoding::UTF_8), binary.with(bom: "\xEF\xBB\xBF".b)].each do |invalid|
+      assert_match(/cannot specify text metadata/, assert_raises(Menkar::Error) { Menkar.decode("a", invalid) }.message)
+    end
+  end
 end

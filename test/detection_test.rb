@@ -257,4 +257,56 @@ class DetectionTest < Minitest::Test
     assert_empty Menkar.candidates("\x00\x01\x02\x03".b * 20)
     assert_raises(Menkar::Error) { Menkar.candidates("x", sample: 3) }
   end
+
+  def test_newline_kinds
+    {"a" => :none, "a\n" => :lf, "a\r\n" => :crlf, "a\rb" => :cr, "a\rb\n" => :mixed, "a\r\nb\n" => :mixed}.each do |text, kind|
+      assert_equal kind, Menkar.detect(text).newline, text.inspect
+    end
+  end
+
+  def test_indentation
+    {
+      "a\nb\n" => nil, "  a\n    b\n      c\n" => [:space, 2], "   a\n      b\n" => [:space, 3], "        a\n                b\n" => [:space, 8],
+      " a\n   b\n     c\n" => [:space, 1], "\ta\n\t\tb\n  c\n" => [:tab, nil], "\ta\n  b\n" => [:space, 2]
+    }.each do |text, expected|
+      indent = Menkar.detect(text).indent
+      expected ? assert_equal(expected, [indent.style, indent.width], text.inspect) : assert_nil(indent)
+    end
+  end
+
+  def test_control_characters_make_input_binary
+    ["\x01\x02\x03\x04".b, "\xFF\x01\x01aaaaaaa".b, "#{"ab" * 50}\0".encode(Encoding::UTF_16LE).b].each do |bytes|
+      result = Menkar.detect(bytes)
+      assert_equal [true, nil, 1.0, nil], [result.binary, result.encoding, result.confidence, result.newline], bytes.inspect
+      assert_same true, Menkar.binary?(bytes)
+    end
+  end
+
+  def test_the_shortest_bomless_utf16_and_utf32
+    ["a", "ab", "a\n", "\na", "日本ab"].each do |text|
+      [Encoding::UTF_16LE, Encoding::UTF_16BE, Encoding::UTF_32LE, Encoding::UTF_32BE].each do |encoding|
+        assert_equal encoding, Menkar.detect(text.encode(encoding).b).encoding, "#{text.inspect} in #{encoding}"
+      end
+    end
+  end
+
+  def test_detect_file_agrees_with_detect
+    bytes = "日本語\r\n  本文です\r\n".encode(Encoding::Windows_31J).b * 2
+    Tempfile.create("menkar") do |file|
+      file.binmode
+      file.write(bytes)
+      file.flush
+      (20..bytes.bytesize).each { |sample| assert_equal Menkar.detect(bytes, sample: sample), Menkar.detect_file(file.path, sample: sample), sample.to_s }
+    end
+    [nil, "a\xFF"].each { |path| assert_raises(Menkar::Error) { Menkar.detect_file(path) } }
+    assert_equal Encoding::UTF_8, Menkar.detect("plain", sample: 4).encoding
+  end
+
+  def test_candidates_leave_out_encodings_that_do_not_fit
+    assert_equal Encoding::UTF_8, Menkar.candidates("plain").first.encoding
+    candidates = Menkar.candidates("Привет, мир! Файл не найден".encode("Windows-1251").b)
+    assert_equal Encoding::Windows_1251, candidates.first.encoding
+    refute_includes candidates.map(&:encoding), Encoding::KOI8_R
+    assert_operator Menkar.candidates("失敗".encode("EUC-JP").b).map(&:confidence).uniq.length, :>, 2
+  end
 end
